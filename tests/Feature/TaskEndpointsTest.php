@@ -11,6 +11,8 @@ class TaskEndpointsTest extends TestCase
 {
     use RefreshDatabase;
 
+    // ==================== GET /api/tasks ====================
+    // Ellenőrzi, hogy létezik-e az index metódus
     public function test_tasks_index_controller_method_exists(): void
     {
         $this->assertTrue(
@@ -19,6 +21,7 @@ class TaskEndpointsTest extends TestCase
         );
     }
 
+    // Ellenőrzi az OK státuszt és JSON struktúrát
     public function test_tasks_index_returns_ok_and_json_structure(): void
     {
         Task::factory()->count(2)->create();
@@ -34,6 +37,7 @@ class TaskEndpointsTest extends TestCase
             ]);
     }
 
+    // Ellenőrzi, hogy minden task visszajön
     public function test_tasks_index_returns_all_tasks_from_database(): void
     {
         $tasks = Task::factory()->count(3)->create();
@@ -50,6 +54,7 @@ class TaskEndpointsTest extends TestCase
             ]);
     }
 
+    // Ellenőrzi az üres tömb visszaadását
     public function test_tasks_index_returns_empty_array_when_no_records_exist(): void
     {
         $response = $this->getJson('/api/tasks');
@@ -59,6 +64,97 @@ class TaskEndpointsTest extends TestCase
             ->assertExactJson(['data' => []]);
     }
 
+    // Ellenőrzi, hogy a visszaadott adatok típusai helyesek
+    public function test_tasks_index_returns_tasks_with_correct_data_types(): void
+    {
+        Task::factory()->create();
+
+        $response = $this->getJson('/api/tasks');
+
+        $response->assertOk();
+        $data = $response->json('data.0');
+        $this->assertIsInt($data['id']);
+        $this->assertIsString($data['title']);
+    }
+
+    // ==================== POST /api/tasks ====================
+    // Ellenőrzi, hogy létezik-e a store metódus
+    public function test_tasks_store_controller_method_exists(): void
+    {
+        $this->assertTrue(
+            method_exists(TaskController::class, 'store'),
+            'TaskController::store should exist for creating tasks.'
+        );
+    }
+
+    // Ellenőrzi, hogy sikeresen létrehozható egy task
+    public function test_tasks_store_creates_task_successfully(): void
+    {
+        $taskData = [
+            'title' => 'Test Task',
+            'description' => 'Test Description'
+        ];
+
+        $response = $this->postJson('/api/tasks', $taskData);
+
+        $response
+            ->assertStatus(201)
+            ->assertJsonFragment([
+                'title' => 'Test Task',
+                'description' => 'Test Description'
+            ]);
+
+        $this->assertDatabaseHas('tasks', $taskData);
+    }
+
+    // Ellenőrzi a JSON struktúrát POST után
+    public function test_tasks_store_returns_correct_json_structure(): void
+    {
+        $taskData = [
+            'title' => 'Test Task',
+            'description' => 'Test Description'
+        ];
+
+        $response = $this->postJson('/api/tasks', $taskData);
+
+        $response
+            ->assertStatus(201)
+            ->assertJsonStructure([
+                'data' => ['id', 'title', 'description', 'created_at', 'updated_at']
+            ]);
+    }
+
+    // Ellenőrzi, hogy title nélkül nem lehet létrehozni taskot
+    public function test_tasks_store_fails_without_title(): void
+    {
+        $taskData = [
+            'description' => 'Test Description'
+        ];
+
+        $response = $this->postJson('/api/tasks', $taskData);
+
+        $response
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['title']);
+    }
+
+    // Ellenőrzi, hogy túl hosszú title esetén hibát kapunk
+    public function test_tasks_store_fails_with_title_exceeding_max_length(): void
+    {
+        $taskData = [
+            'title' => str_repeat('a', 256),
+            'description' => 'Test Description'
+        ];
+
+        $response = $this->postJson('/api/tasks', $taskData);
+
+        $response
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['title']);
+    }
+
+    // ==================== GET /api/tasks/{id} ====================
+    // Ellenőrzi, hogy létezik-e a show metódus
     public function test_tasks_show_controller_method_exists(): void
     {
         $this->assertTrue(
@@ -67,6 +163,7 @@ class TaskEndpointsTest extends TestCase
         );
     }
 
+    // Ellenőrzi, hogy a helyes task jön vissza ID alapján
     public function test_tasks_show_returns_task_by_id(): void
     {
         $task = Task::factory()->create();
@@ -82,6 +179,7 @@ class TaskEndpointsTest extends TestCase
             ]);
     }
 
+    // Ellenőrzi, hogy a helyes task jön vissza, ha több is létezik
     public function test_tasks_show_returns_correct_task_when_multiple_exist(): void
     {
         Task::factory()->create();
@@ -98,6 +196,7 @@ class TaskEndpointsTest extends TestCase
             ->assertJsonMissing(['id' => $target->id + 1]);
     }
 
+    // Ellenőrzi a JSON struktúrát a show metódusnál
     public function test_tasks_show_returns_json_structure(): void
     {
         $task = Task::factory()->create();
@@ -109,6 +208,7 @@ class TaskEndpointsTest extends TestCase
         ]);
     }
 
+    // Ellenőrzi a 404 választ, ha nem található a task
     public function test_tasks_show_returns_404_when_task_not_found(): void
     {
         $response = $this->getJson('/api/tasks/999999');
@@ -117,4 +217,6 @@ class TaskEndpointsTest extends TestCase
             ->assertNotFound()
             ->assertJson(['message' => 'Not found!']);
     }
+
+    //--------------------------------------------------------------------------
 }
